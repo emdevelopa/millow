@@ -57,6 +57,69 @@ const Home = ({ home, provider, account, escrow, togglePop }) => {
     setOwner(owner);
   };
 
+  const buyHandler = async () => {
+    const escrowAmount = await escrow.escrowAmount(home.id);
+    const signer = await provider.getSigner();
+
+    // Buyer deposit earnest
+    let transaction = await escrow
+      .connect(signer)
+      .depositEarnest(home.id, { value: escrowAmount });
+    await transaction.wait();
+
+    // Buyer approves...
+    transaction = await escrow.connect(signer).approveSale(home.id);
+    await transaction.wait();
+
+    setHasBought(true);
+  };
+
+  const inspectHandler = async () => {
+    const signer = await provider.getSigner();
+
+    // Inspector updates status
+    const transaction = await escrow
+      .connect(signer)
+      .updateInspectionStatus(home.id, true);
+    await transaction.wait();
+
+    setHasInspected(true);
+  };
+
+  const lendHandler = async () => {
+    const signer = await provider.getSigner();
+
+    // Lender approves...
+    const transaction = await escrow.connect(signer).approveSale(home.id);
+    await transaction.wait();
+
+    // Lender sends funds to contract...
+    const lendAmount =
+      (await escrow.purchasePrice(home.id)) -
+      (await escrow.escrowAmount(home.id));
+    await signer.sendTransaction({
+      to: escrow.address,
+      value: lendAmount.toString(),
+      gasLimit: 60000,
+    });
+
+    setHasLended(true);
+  };
+
+  const sellHandler = async () => {
+    const signer = await provider.getSigner();
+
+    // Seller approves...
+    let transaction = await escrow.connect(signer).approveSale(home.id);
+    await transaction.wait();
+
+    // Seller finalize...
+    transaction = await escrow.connect(signer).finalizeSale(home.id);
+    await transaction.wait();
+
+    setHasSold(true);
+  };
+
   useEffect(() => {
     fetchDetails();
     fetchOwner();
@@ -89,7 +152,7 @@ const Home = ({ home, provider, account, escrow, togglePop }) => {
               {account === inspector ? (
                 <button
                   className="home__buy"
-                //   onClick={inspectHandler}
+                    onClick={inspectHandler}
                   disabled={hasInspected}
                 >
                   Approve Inspection
@@ -97,7 +160,7 @@ const Home = ({ home, provider, account, escrow, togglePop }) => {
               ) : account === lender ? (
                 <button
                   className="home__buy"
-                //   onClick={lendHandler}
+                    onClick={lendHandler}
                   disabled={hasLended}
                 >
                   Approve & Lend
@@ -105,7 +168,7 @@ const Home = ({ home, provider, account, escrow, togglePop }) => {
               ) : account === seller ? (
                 <button
                   className="home__buy"
-                //   onClick={sellHandler}
+                    onClick={sellHandler}
                   disabled={hasSold}
                 >
                   Approve & Sell
@@ -113,7 +176,7 @@ const Home = ({ home, provider, account, escrow, togglePop }) => {
               ) : (
                 <button
                   className="home__buy"
-                //   onClick={buyHandler}
+                    onClick={buyHandler}
                   disabled={hasBought}
                 >
                   Buy
